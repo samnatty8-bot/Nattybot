@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">BotForge</string>
+    <string name="notification_listener_label">BotForge Auto-Reply Engine</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="engine_active">Bot Engine Active</string>
+    <string name="engine_paused">Bot Engine Paused</string>
+    <string name="create_bot">Create Bot</string>
+    <string name="nav_bots">Bots</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_simulator">Simulator</string>
+    <string name="nav_logs">Activity</string>
+</resources>

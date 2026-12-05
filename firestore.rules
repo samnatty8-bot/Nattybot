@@ -1,0 +1,165 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBotCategory(category) {
+      return category in ['SUPPORT', 'AWAY', 'SALES', 'PERSONAL_AI', 'COMMUNITY', 'CUSTOM'];
+    }
+
+    function isValidReplyMode(mode) {
+      return mode in ['RULES_ONLY', 'RULES_WITH_AI', 'AI_ONLY'];
+    }
+
+    function isValidBot(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 60 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 240)) &&
+             isValidBotCategory(data.category) &&
+             isValidReplyMode(data.replyMode) &&
+             data.targetPackages is list &&
+             data.targetPackages.size() >= 1 &&
+             data.targetPackages.size() <= 25 &&
+             data.targetPackages[0] is string &&
+             (!('aiSystemPrompt' in data) || (data.aiSystemPrompt is string && data.aiSystemPrompt.size() <= 1200)) &&
+             (!('knowledgeBase' in data) || (data.knowledgeBase is string && data.knowledgeBase.size() <= 2000)) &&
+             (!('fallbackReply' in data) || (data.fallbackReply is string && data.fallbackReply.size() <= 500)) &&
+             data.active is bool &&
+             data.ignoreGroups is bool &&
+             data.cooldownSeconds is int &&
+             data.cooldownSeconds >= 0 &&
+             data.cooldownSeconds <= 86400 &&
+             data.replyDelaySeconds is int &&
+             data.replyDelaySeconds >= 0 &&
+             data.replyDelaySeconds <= 60 &&
+             data.rules is list &&
+             data.rules.size() <= 30 &&
+             (data.rules.size() == 0 || data.rules[0] is map) &&
+             data.replyCount is int &&
+             data.replyCount >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidBotLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.botId is string &&
+             data.botId.size() >= 1 &&
+             data.botId.size() <= 128 &&
+             data.botName is string &&
+             data.botName.size() >= 1 &&
+             data.botName.size() <= 60 &&
+             data.appPackage is string &&
+             data.appPackage.size() >= 1 &&
+             data.appPackage.size() <= 128 &&
+             data.appName is string &&
+             data.appName.size() >= 1 &&
+             data.appName.size() <= 60 &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 &&
+             data.senderName.size() <= 80 &&
+             data.incomingMessage is string &&
+             data.incomingMessage.size() >= 1 &&
+             data.incomingMessage.size() <= 1000 &&
+             data.replyMessage is string &&
+             data.replyMessage.size() >= 1 &&
+             data.replyMessage.size() <= 1000 &&
+             data.matchSource in ['RULE', 'AI_GEMINI', 'FALLBACK', 'SIMULATOR'] &&
+             data.simulated is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/bots/{botId} {
+      allow get: if isOwner(userId) && isValidId(botId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(botId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'replyMode', 'targetPackages',
+                         'active', 'ignoreGroups', 'cooldownSeconds', 'replyDelaySeconds',
+                         'rules', 'replyCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'description', 'category', 'replyMode', 'targetPackages',
+                         'aiSystemPrompt', 'knowledgeBase', 'fallbackReply', 'active', 'ignoreGroups',
+                         'cooldownSeconds', 'replyDelaySeconds', 'rules', 'replyCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBot(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(botId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidBot(incoming(), userId) &&
+                       (
+                         // Action 1: Toggle active status
+                         incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) ||
+                         // Action 2: Increment replyCount
+                         incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt']) ||
+                         // Action 3: Full bot configuration edit
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'category', 'replyMode', 'targetPackages',
+                           'aiSystemPrompt', 'knowledgeBase', 'fallbackReply', 'active',
+                           'ignoreGroups', 'cooldownSeconds', 'replyDelaySeconds', 'rules', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(botId);
+    }
+
+    match /users/{userId}/botLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'botId', 'botName', 'appPackage', 'appName',
+                         'senderName', 'incomingMessage', 'replyMessage',
+                         'matchSource', 'simulated', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'botId', 'botName', 'appPackage', 'appName',
+                         'senderName', 'incomingMessage', 'replyMessage',
+                         'matchSource', 'simulated', 'createdAt'
+                       ]) &&
+                       isValidBotLog(incoming(), userId);
+
+      // Logs are immutable; users may only delete them
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

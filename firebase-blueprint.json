@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "Bot": {
+      "title": "Bot",
+      "description": "User-authored messaging bot configuration supporting WhatsApp and all other messaging apps.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the bot."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of what the bot does."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SUPPORT", "AWAY", "SALES", "PERSONAL_AI", "COMMUNITY", "CUSTOM"],
+          "description": "Bot role category."
+        },
+        "replyMode": {
+          "type": "string",
+          "enum": ["RULES_ONLY", "RULES_WITH_AI", "AI_ONLY"],
+          "description": "How replies are generated."
+        },
+        "targetPackages": {
+          "type": "array",
+          "description": "Target app package names or '*' for all supported apps."
+        },
+        "aiSystemPrompt": {
+          "type": "string",
+          "description": "Persona and instructions for AI Smart Replies."
+        },
+        "knowledgeBase": {
+          "type": "string",
+          "description": "FAQ, business hours, pricing, or context facts for the bot."
+        },
+        "fallbackReply": {
+          "type": "string",
+          "description": "Default static reply when no rule matches and AI is disabled."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the bot is enabled for auto-replies."
+        },
+        "ignoreGroups": {
+          "type": "boolean",
+          "description": "Whether to skip group conversation notifications."
+        },
+        "cooldownSeconds": {
+          "type": "integer",
+          "description": "Minimum cooldown seconds between replies to the same sender."
+        },
+        "replyDelaySeconds": {
+          "type": "integer",
+          "description": "Artificial natural typing delay in seconds before sending."
+        },
+        "rules": {
+          "type": "array",
+          "description": "Ordered list of trigger-reply rule objects."
+        },
+        "replyCount": {
+          "type": "integer",
+          "description": "Total replies dispatched by this bot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "replyMode",
+        "targetPackages",
+        "active",
+        "ignoreGroups",
+        "cooldownSeconds",
+        "replyDelaySeconds",
+        "rules",
+        "replyCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BotLog": {
+      "title": "BotLog",
+      "description": "Execution log entry for a live or simulated bot reply.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "botId": {
+          "type": "string",
+          "description": "ID of the bot that handled the message."
+        },
+        "botName": {
+          "type": "string",
+          "description": "Name of the bot that handled the message."
+        },
+        "appPackage": {
+          "type": "string",
+          "description": "Source messaging app package name."
+        },
+        "appName": {
+          "type": "string",
+          "description": "Human-readable app name (e.g. WhatsApp)."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Sender display name from notification or simulator."
+        },
+        "incomingMessage": {
+          "type": "string",
+          "description": "Incoming message text."
+        },
+        "replyMessage": {
+          "type": "string",
+          "description": "Reply text dispatched by the bot."
+        },
+        "matchSource": {
+          "type": "string",
+          "enum": ["RULE", "AI_GEMINI", "FALLBACK", "SIMULATOR"],
+          "description": "How the reply was produced."
+        },
+        "simulated": {
+          "type": "boolean",
+          "description": "True when triggered inside the Bot Simulator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Execution timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "botId",
+        "botName",
+        "appPackage",
+        "appName",
+        "senderName",
+        "incomingMessage",
+        "replyMessage",
+        "matchSource",
+        "simulated",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bots/{botId}": {
+      "schema": {
+        "$ref": "#/entities/Bot"
+      },
+      "description": "User-owned bot definitions and trigger rules."
+    },
+    "/users/{userId}/botLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/BotLog"
+      },
+      "description": "User-owned bot reply history and simulator logs."
+    }
+  }
+}
